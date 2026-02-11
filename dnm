@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DA62 Weight & Balance (Excel-Clone)</title>
+
+  <!-- Chart (internet varsa) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b0f14; --card:#111826; --line:#233046; --txt:#e8eef6; --muted:#aab7c6;
+      --good:#22c55e; --bad:#ef4444; --warn:#f59e0b; --accent:#3b82f6;
+    }
+    body{margin:0;font-family:system-ui,Segoe UI,Arial;background:var(--bg);color:var(--txt)}
+    .app{max-width:1250px;margin:0 auto;padding:14px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    h1{margin:0;font-size:18px}
+    .sub{margin:4px 0 0;color:var(--muted);font-size:12px}
+    .pill{padding:8px 12px;border-radius:999px;background:#1a2432;font-weight:800}
+    .grid{display:grid;grid-template-columns:370px 1fr 420px;gap:12px;margin-top:12px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+    h2{margin:0 0 10px;font-size:14px}
+    .secTitle{margin:12px 0 6px;font-size:12px;color:var(--muted);font-weight:800;letter-spacing:.5px}
+    label{display:grid;grid-template-columns:1fr 120px;gap:8px;align-items:center;margin:7px 0;font-size:13px;color:#cdd8e5}
+    input{width:100%;padding:8px;border-radius:10px;border:1px solid #2a3a55;background:#0b1220;color:var(--txt)}
+    .btn{width:100%;padding:10px;border-radius:12px;border:0;background:var(--accent);color:#fff;font-weight:800;cursor:pointer;margin-top:10px}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right}
+    th:first-child,td:first-child{text-align:left}
+    .ok{color:var(--good);font-weight:900}
+    .bad{color:var(--bad);font-weight:900}
+    .small{font-size:12px;color:var(--muted)}
+    .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+    .kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .kpi .box{background:#0b1220;border:1px solid #2a3a55;border-radius:12px;padding:10px}
+    .kpi .box .t{font-size:11px;color:var(--muted);font-weight:800}
+    .kpi .box .v{font-size:18px;font-weight:900;margin-top:3px}
+    .note{margin-top:8px;color:var(--muted);font-size:12px}
+  </style>
+</head>
+
+<body>
+<div class="app">
+  <div class="top">
+    <div>
+      <h1>DA62 Weight & Balance — Excel Clone</h1>
+      <div class="sub">CONFIG / CALC / LIMITS / GRAPH + ZFW / TAKEOFF / LANDING + Status</div>
+    </div>
+    <div id="master" class="pill">—</div>
+  </div>
+
+  <div class="grid">
+    <!-- INPUTS -->
+    <div class="card">
+      <h2>INPUT</h2>
+
+      <div class="secTitle">EMPTY AIRCRAFT</div>
+      <label>Empty_Mass_kg <input id="emptyMass" type="number" step="0.01" value="1600"></label>
+      <label>Empty_CG_m <input id="emptyCG" type="number" step="0.001" value="2.428127999"></label>
+
+      <div class="secTitle">OCCUPANTS</div>
+      <label>Front_Seats_kg <input id="front" type="number" step="0.01" value="160"></label>
+      <label>Rear_Row_1_kg <input id="row1" type="number" step="0.01" value="140"></label>
+      <label>Rear_Row_2_kg <input id="row2" type="number" step="0.01" value="60"></label>
+
+      <div class="secTitle">BAGGAGE</div>
+      <label>LH_Nose_kg <input id="lhNose" type="number" step="0.01" value="30"></label>
+      <label>RH_Nose_kg <input id="rhNose" type="number" step="0.01" value="30"></label>
+      <label>Rear_E_kg <input id="rearE" type="number" step="0.01" value="0"></label>
+      <label>Rear_F_kg <input id="rearF" type="number" step="0.01" value="5"></label>
+
+      <div class="secTitle">DEICING</div>
+      <label>Deice_Liters <input id="deiceL" type="number" step="0.01" value="9.09"></label>
+
+      <div class="secTitle">FUEL_LITERS</div>
+      <label>MainFuel_Takeoff_L <input id="mainTO" type="number" step="0.01" value="107"></label>
+      <label>AuxFuel_Takeoff_L <input id="auxTO" type="number" step="0.01" value="138"></label>
+      <label>MainFuel_Landing_L <input id="mainLDG" type="number" step="0.01" value="60"></label>
+      <label>AuxFuel_Landing_L <input id="auxLDG" type="number" step="0.01" value="40"></label>
+
+      <button class="btn" id="recalc">Recalculate</button>
+
+      <div class="note">
+        Not: Bu kod senin Excel’le aynı sırayla hesaplar: <b>Moment = Mass × Arm</b>, <b>CG = TotalMoment / TotalMass</b>.
+      </div>
+    </div>
+
+    <!-- GRAPH -->
+    <div class="card">
+      <h2>GRAPH</h2>
+      <div class="small">Envelope + TAKEOFF / LANDING / ZFW noktaları</div>
+      <div style="height:10px"></div>
+      <canvas id="chart" height="330"></canvas>
+      <div id="chartWarn" class="note" style="display:none">
+        Grafik kütüphanesi yüklenemedi (internet/CDN kapalı olabilir). Hesaplar yine çalışır.
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="card">
+      <h2>CALC + LIMITS</h2>
+
+      <div class="kpi">
+        <div class="box">
+          <div class="t">TOW (kg)</div>
+          <div class="v" id="kpiTow">—</div>
+          <div class="small mono" id="kpiTowCG">CG —</div>
+        </div>
+        <div class="box">
+          <div class="t">LDW (kg)</div>
+          <div class="v" id="kpiLdw">—</div>
+          <div class="small mono" id="kpiLdwCG">CG —</div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <!-- LIMITS table like your screenshot -->
+      <table>
+        <thead>
+        <tr><th>PARAMETER</th><th>STATUS</th></tr>
+        </thead>
+        <tbody id="statusBody"></tbody>
+      </table>
+
+      <div style="height:14px"></div>
+
+      <!-- CG LIMITS grid like your LIMITS!A16 -->
+      <table>
+        <thead>
+          <tr>
+            <th>PHASE</th><th>WEIGHT_kg</th><th>CG_m</th><th>FWD_LIMIT_m</th><th>AFT_LIMIT_m</th><th>CG_OK</th>
+          </tr>
+        </thead>
+        <tbody id="cgBody"></tbody>
+      </table>
+
+      <div class="note mono" id="cfgDump"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  /* =========================
+     CONFIG (Your Excel CONFIG)
+     ========================= */
+  const CONFIG = {
+    // LIMITS
+    MTOW_kg: 2300.00,
+    MLW_kg: 2300.00,
+    MZFW_kg: 2036.00,
+
+    // DENSITIES
+    FUEL_DENSITY_kg_per_L: 0.84,
+    DEICE_DENSITY_kg_per_L: 1.10,
+
+    // ARMS (meters aft of datum)
+    ARMS: {
+      Front_Seats: 2.30,
+      Rear_Row_1: 3.25,
+      Rear_Row_2: 4.15,
+      Fuel_Main: 2.63,
+      Fuel_Aux: 3.20,
+      Deice_Fluid: 0.90,
+      LH_Nose_Baggage: 0.47,
+      RH_Nose_Baggage: 0.05,
+      Rear_Baggage_E: 4.41,
+      Rear_Baggage_F: 4.18
+    },
+
+    // BAGGAGE LIMITS (from your LIMITS sheet)
+    BAGGAGE_LIMITS: {
+      LH_Nose_max: 30,
+      RH_Nose_max: 30,
+      Rear_E_max: 6,
+      Rear_F_max: 40,
+      Rear_Total_max: 46
+    }
+  };
+
+  /* =========================
+     GRAPH envelope points (your GRAPH sheet)
+     ========================= */
+  const ENVELOPE = [
+    {cg: 2.34, mass: 1600},
+    {cg: 2.34, mass: 1800},
+    {cg: 2.46, mass: 2300},
+    {cg: 2.53, mass: 2300},
+    {cg: 2.51, mass: 1999},
+    {cg: 2.51, mass: 1900},
+    {cg: 2.46, mass: 1600},
+    {cg: 2.34, mass: 1600}
+  ];
+
+  /* =========================
+     CG LIMIT function (AFM piecewise linear, same as you used)
+     Forward:
+       2.340 m at 1600..1800
+       2.460 m at 2300
+     Aft:
+       2.460 m at 1600
+       2.510 m at 1900..1999
+       2.530 m at 2300
+     ========================= */
+  function cgLimits(weightKg){
+    const w = weightKg;
+
+    // Forward limit
+    const fwd =
+      (w <= 1800)
+        ? 2.340
+        : 2.340 + (w - 1800) * (2.460 - 2.340) / (2300 - 1800);
+
+    // Aft limit (piecewise)
+    let aft;
+    if (w <= 1900) {
+      aft = 2.460 + (w - 1600) * (2.510 - 2.460) / (1900 - 1600);
+    } else if (w <= 1999) {
+      aft = 2.510;
+    } else {
+      aft = 2.510 + (w - 1999) * (2.530 - 2.510) / (2300 - 1999);
+    }
+
+    return { fwd, aft };
+  }
+
+  function withinCG(weightKg, cgM){
+    const lim = cgLimits(weightKg);
+    return (cgM >= lim.fwd) && (cgM <= lim.aft);
+  }
+
+  /* =========================
+     READ INPUTS
+     ========================= */
+  function readInputs(){
+    return {
+      emptyMass: Number($("emptyMass").value || 0),
+      emptyCG: Number($("emptyCG").value || 0),
+
+      front: Number($("front").value || 0),
+      row1: Number($("row1").value || 0),
+      row2: Number($("row2").value || 0),
+
+      lhNose: Number($("lhNose").value || 0),
+      rhNose: Number($("rhNose").value || 0),
+      rearE: Number($("rearE").value || 0),
+      rearF: Number($("rearF").value || 0),
+
+      deiceL: Number($("deiceL").value || 0),
+
+      mainTO: Number($("mainTO").value || 0),
+      auxTO: Number($("auxTO").value || 0),
+      mainLDG: Number($("mainLDG").value || 0),
+      auxLDG: Number($("auxLDG").value || 0),
+    };
+  }
+
+  /* =========================
+     CORE CALC (Excel logic)
+     ========================= */
+  function calc(){
+    const I = readInputs();
+    const A = CONFIG.ARMS;
+
+    // EMPTY
+    const Empty_Moment = I.emptyMass * I.emptyCG;
+
+    // DEICE
+    const Deice_Mass = I.deiceL * CONFIG.DEICE_DENSITY_kg_per_L;
+    const Deice_Moment = Deice_Mass * A.Deice_Fluid;
+
+    // FUEL TAKEOFF
+    const MainFuel_Mass_TO = I.mainTO * CONFIG.FUEL_DENSITY_kg_per_L;
+    const AuxFuel_Mass_TO  = I.auxTO  * CONFIG.FUEL_DENSITY_kg_per_L;
+
+    // FUEL LANDING
+    const MainFuel_Mass_LDG = I.mainLDG * CONFIG.FUEL_DENSITY_kg_per_L;
+    const AuxFuel_Mass_LDG  = I.auxLDG  * CONFIG.FUEL_DENSITY_kg_per_L;
+
+    // ZFW mass = empty + occupants + baggage + deice
+    const ZFW_Mass =
+      I.emptyMass +
+      I.front + I.row1 + I.row2 +
+      I.lhNose + I.rhNose + I.rearE + I.rearF +
+      Deice_Mass;
+
+    // ZFW moment = empty moment + each item moment + deice moment
+    const ZFW_Moment =
+      Empty_Moment +
+      I.front * A.Front_Seats +
+      I.row1  * A.Rear_Row_1 +
+      I.row2  * A.Rear_Row_2 +
+      I.lhNose* A.LH_Nose_Baggage +
+      I.rhNose* A.RH_Nose_Baggage +
+      I.rearE * A.Rear_Baggage_E +
+      I.rearF * A.Rear_Baggage_F +
+      Deice_Moment;
+
+    const ZFW_CG = (ZFW_Mass > 0) ? (ZFW_Moment / ZFW_Mass) : 0;
+
+    // TAKEOFF
+    const TOW_Mass = ZFW_Mass + MainFuel_Mass_TO + AuxFuel_Mass_TO;
+    const TOW_Moment = ZFW_Moment + MainFuel_Mass_TO*A.Fuel_Main + AuxFuel_Mass_TO*A.Fuel_Aux;
+    const TOW_CG = (TOW_Mass > 0) ? (TOW_Moment / TOW_Mass) : 0;
+
+    // LANDING
+    const LDW_Mass = ZFW_Mass + MainFuel_Mass_LDG + AuxFuel_Mass_LDG;
+    const LDW_Moment = ZFW_Moment + MainFuel_Mass_LDG*A.Fuel_Main + AuxFuel_Mass_LDG*A.Fuel_Aux;
+    const LDW_CG = (LDW_Mass > 0) ? (LDW_Moment / LDW_Mass) : 0;
+
+    return {
+      I,
+      Empty_Moment,
+      Deice_Mass, Deice_Moment,
+      MainFuel_Mass_TO, AuxFuel_Mass_TO,
+      MainFuel_Mass_LDG, AuxFuel_Mass_LDG,
+      ZFW_Mass, ZFW_Moment, ZFW_CG,
+      TOW_Mass, TOW_Moment, TOW_CG,
+      LDW_Mass, LDW_Moment, LDW_CG,
+    };
+  }
+
+  /* =========================
+     LIMIT CHECKS (like your LIMITS sheet)
+     ========================= */
+  function limitChecks(C){
+    const I = C.I;
+    const bag = CONFIG.BAGGAGE_LIMITS;
+
+    const TOW_OK = C.TOW_Mass <= CONFIG.MTOW_kg;
+    const LDW_OK = C.LDW_Mass <= CONFIG.MLW_kg;
+    const ZFW_OK = C.ZFW_Mass <= CONFIG.MZFW_kg;
+
+    const LH_Nose_OK = I.lhNose <= bag.LH_Nose_max;
+    const RH_Nose_OK = I.rhNose <= bag.RH_Nose_max;
+    const Rear_E_OK  = I.rearE  <= bag.Rear_E_max;
+    const Rear_F_OK  = I.rearF  <= bag.Rear_F_max;
+    const Rear_Total_OK = (I.rearE + I.rearF) <= bag.Rear_Total_max;
+
+    const CG_TO_OK  = withinCG(C.TOW_Mass, C.TOW_CG);
+    const CG_LDG_OK = withinCG(C.LDW_Mass, C.LDW_CG);
+    const CG_ZFW_OK = withinCG(C.ZFW_Mass, C.ZFW_CG);
+
+    const CG_Envelope_Check = CG_TO_OK && CG_LDG_OK && CG_ZFW_OK;
+
+    const MASTER =
+      TOW_OK && LDW_OK && ZFW_OK &&
+      LH_Nose_OK && RH_Nose_OK && Rear_E_OK && Rear_F_OK && Rear_Total_OK &&
+      CG_Envelope_Check;
+
+    return {
+      TOW_OK, LDW_OK, ZFW_OK,
+      LH_Nose_OK, RH_Nose_OK, Rear_E_OK, Rear_F_OK, Rear_Total_OK,
+      CG_TO_OK, CG_LDG_OK, CG_ZFW_OK,
+      CG_Envelope_Check,
+      MASTER
+    };
+  }
+
+  /* =========================
+     RENDER TABLES
+     ========================= */
+  function render(){
+    const C = calc();
+    const L = limitChecks(C);
+
+    // KPI
+    $("kpiTow").textContent = C.TOW_Mass.toFixed(2);
+    $("kpiTowCG").textContent = `CG ${C.TOW_CG.toFixed(9)} m`;
+    $("kpiLdw").textContent = C.LDW_Mass.toFixed(2);
+    $("kpiLdwCG").textContent = `CG ${C.LDW_CG.toFixed(9)} m`;
+
+    // MASTER pill
+    $("master").textContent = L.MASTER ? "🟢 FLIGHT GO" : "🔴 NO GO";
+    $("master").style.background = L.MASTER ? "#12301f" : "#3a1820";
+
+    // Status table (like your right panel)
+    const s = [
+      ["Takeoff Weight (TOW)", L.TOW_OK],
+      ["Landing Weight (LDW)", L.LDW_OK],
+      ["Zero Fuel Weight (ZFW)", L.ZFW_OK],
+      ["Nose Baggage (LH)", L.LH_Nose_OK],
+      ["Nose Baggage (RH)", L.RH_Nose_OK],
+      ["Rear Baggage (Zone E)", L.Rear_E_OK],
+      ["Rear Baggage (Zone F)", L.Rear_F_OK],
+      ["Rear Baggage (Total)", L.Rear_Total_OK],
+      ["CG Envelope Check", L.CG_Envelope_Check],
+      ["MASTER STATUS", L.MASTER]
+    ];
+
+    const sb = $("statusBody");
+    sb.innerHTML = "";
+    for(const [name, ok] of s){
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${name}</td>
+        <td class="${ok ? "ok":"bad"}">${ok ? "GO":"NO GO"}</td>`;
+      sb.appendChild(tr);
+    }
+
+    // CG limits table (LIMITS!A16 style)
+    const phases = [
+      ["TAKEOFF",   C.TOW_Mass, C.TOW_CG],
+      ["LANDING",   C.LDW_Mass, C.LDW_CG],
+      ["ZERO-FUEL", C.ZFW_Mass, C.ZFW_CG]
+    ];
+    const cb = $("cgBody");
+    cb.innerHTML = "";
+    for(const [ph,w,cg] of phases){
+      const lim = cgLimits(w);
+      const ok = (cg >= lim.fwd && cg <= lim.aft);
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${ph}</td>
+        <td>${w.toFixed(2)}</td>
+        <td>${cg.toFixed(9)}</td>
+        <td>${lim.fwd.toFixed(8)}</td>
+        <td>${lim.aft.toFixed(9)}</td>
+        <td class="${ok ? "ok":"bad"}">${ok ? "TRUE":"FALSE"}</td>
+      `;
+      cb.appendChild(tr);
+    }
+
+    // Config dump small
+    $("cfgDump").innerHTML =
+      `<span class="small">CONFIG:</span> MTOW ${CONFIG.MTOW_kg}, MLW ${CONFIG.MLW_kg}, MZFW ${CONFIG.MZFW_kg} • ` +
+      `Fuel ρ=${CONFIG.FUEL_DENSITY_kg_per_L} kg/L • Deice ρ=${CONFIG.DEICE_DENSITY_kg_per_L} kg/L`;
+
+    // Draw chart
+    drawChart(C);
+  }
+
+  /* =========================
+     CHART (envelope + 3 points)
+     ========================= */
+  let chart;
+  function drawChart(C){
+    const canvas = $("chart");
+    const warn = $("chartWarn");
+
+    if(typeof Chart === "undefined"){
+      warn.style.display = "block";
+      return;
+    }
+    warn.style.display = "none";
+
+    const envData = ENVELOPE.map(p => ({x:p.cg, y:p.mass}));
+
+    const ds = [
+      { label:"Envelope", data:envData, showLine:true, pointRadius:0, borderWidth:2 },
+      { label:"TAKEOFF", data:[{x:C.TOW_CG, y:C.TOW_Mass}], pointRadius:6, showLine:false },
+      { label:"LANDING", data:[{x:C.LDW_CG, y:C.LDW_Mass}], pointRadius:6, showLine:false },
+      { label:"ZFW", data:[{x:C.ZFW_CG, y:C.ZFW_Mass}], pointRadius:6, showLine:false }
+    ];
+
+    const minX = 2.30, maxX = 2.55;
+    const minY = 1500, maxY = 2350;
+
+    if(chart) chart.destroy();
+    chart = new Chart(canvas.getContext("2d"), {
+      type:"scatter",
+      data:{ datasets: ds },
+      options:{
+        parsing:false,
+        plugins:{ legend:{display:true} },
+        scales:{
+          x:{ type:"linear", title:{display:true,text:"CG (m)"}, min:minX, max:maxX },
+          y:{ type:"linear", title:{display:true,text:"Mass (kg)"}, min:minY, max:maxY }
+        }
+      }
+    });
+  }
+
+  $("recalc").addEventListener("click", render);
+  render();
+</script>
+</body>
+</html>
